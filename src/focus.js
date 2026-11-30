@@ -7,7 +7,7 @@ const { log } = require('./debug');
 
 const SETTLE_MS = 300; // the Space notification can come a little after the activation
 
-let previous = null; // { bundle, name, at } of the last app that was active before us
+let previous = null; // { bundle, name, pid, at } of the last app that was active before us
 let front = null; // { bundle, path, pid } of the app in front right now, us included
 let lastSpaceChange = 0;
 
@@ -34,7 +34,7 @@ async function rememberFront() {
   if (!app) return;
   front = { bundle: app.bundle, path: app.path, pid: app.pid };
   if (app.pid === process.pid) return;
-  if (app.bundle) previous = { bundle: app.bundle, name: app.name, at: Date.now() };
+  if (app.bundle) previous = { bundle: app.bundle, name: app.name, pid: app.pid, at: Date.now() };
 }
 
 // That process has a normal window on the Space you're on now. The window list needs no macOS
@@ -60,7 +60,22 @@ async function spaceChanged() {
   const here = await hasWindowHere(app.pid);
   if (lastSpaceChange !== at) return; // switched again meanwhile
   log(`  [space] ${app.name} ${here ? 'has a window here' : 'has no window here'}`);
-  if (here) previous = { bundle: app.bundle, name: app.name, at: Date.now() };
+  if (here) previous = { bundle: app.bundle, name: app.name, pid: app.pid, at: Date.now() };
+}
+
+// Bring that app to the front as it is. Not `open -b`: for a running app that's "reopen", like a
+// Dock click, and the app brings back a window you've just minimized (seen 30.11: VS Code, Chrome).
+// The app quit meanwhile — leave it closed; activation refused — fall back to `open -b`.
+function activate(app) {
+  const script = `ObjC.import('AppKit');
+const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${Number(app.pid)});
+a.isNil() ? 'gone' : String(a.activateWithOptions($.NSApplicationActivateIgnoringOtherApps));`;
+  run('osascript', ['-l', 'JavaScript', '-e', script]).then((out) => {
+    const result = out === null ? 'error' : out.trim();
+    if (result === 'true' || result === 'gone') return;
+    log(`  activate ${app.name}: ${result} -> open -b`);
+    execFile('open', ['-b', app.bundle], () => {});
+  });
 }
 
 // cursorOnUs — at the moment of activation the cursor was over the pill, the open list or the
@@ -72,7 +87,7 @@ function onActivated(cursorOnUs) {
     if (Math.abs(lastSpaceChange - at) < SETTLE_MS * 2) return;
     if (!previousHere()) return;
     log('focus taken without a click -> back to', previous.name);
-    execFile('open', ['-b', previous.bundle], () => {});
+    activate(previous);
   }, SETTLE_MS);
 }
 
@@ -87,7 +102,7 @@ function previousHere() {
 function giveBack(reason) {
   if (!previousHere()) return false;
   log(`give focus back (${reason}) ->`, previous.name);
-  execFile('open', ['-b', previous.bundle], () => {});
+  activate(previous);
   return true;
 }
 
