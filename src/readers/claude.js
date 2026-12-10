@@ -119,6 +119,21 @@ function firstTask(file) {
   return task;
 }
 
+// Seen 10.12: `claude -p` started by another session (an orchestrator run from the Claude app)
+// inherits its CLAUDE_CODE_ENTRYPOINT, so the file says "claude-desktop", not "sdk-cli". The file
+// starts with a "derived-from" entry instead: started by another session as a subprocess.
+// The head never changes; until the prompt is written, it may not be there yet — don't cache that.
+const spawnedCache = new Map(); // file -> boolean
+function spawnedBySession(file) {
+  if (spawnedCache.has(file)) return spawnedCache.get(file);
+  const head = readHeadJsonl(file, 10);
+  const derived = head.find((e) => e.type === 'derived-from');
+  const spawned = Boolean(derived && Array.isArray(derived.sessions)
+    && derived.sessions.some((s) => s && s.via === 'subprocess'));
+  if (spawned || head.some((e) => e.type === 'queue-operation' || e.type === 'user')) spawnedCache.set(file, spawned);
+  return spawned;
+}
+
 function contentOf(entry) {
   const c = entry.message && entry.message.content;
   return Array.isArray(c) ? c : typeof c === 'string' ? [{ type: 'text', text: c }] : [];
@@ -480,7 +495,7 @@ function readClaude({ now = Date.now(), windowMs = 30 * 60 * 1000 } = {}) {
 
         const entrypoint = lastField(entries, 'entrypoint');
         // One-shot runs from scripts (claude -p, SDK) never wait for you; once done, they're just done.
-        const system = /^sdk/.test(entrypoint || '');
+        const system = /^sdk/.test(entrypoint || '') || spawnedBySession(file);
         if (state.status === 'waiting' && system) continue;
         // Interactive session that is "working" but its process is gone: closed or crashed mid-turn.
         // Scripts aren't in the registry, so for them we can't tell (alive stays null).
@@ -527,6 +542,7 @@ function readClaude({ now = Date.now(), windowMs = 30 * 60 * 1000 } = {}) {
   }
   for (const file of tailCache.keys()) if (!seen.has(file)) tailCache.delete(file); // drop old sessions
   for (const file of taskCache.keys()) if (!seen.has(file)) taskCache.delete(file);
+  for (const file of spawnedCache.keys()) if (!seen.has(file)) spawnedCache.delete(file);
   return sessions;
 }
 
