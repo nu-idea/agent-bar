@@ -8,6 +8,7 @@
   --done: #28a745;
   --asking: #e8890c;
   --asking-bg: rgba(255, 159, 10, 0.16);
+  --violet: #9b45d6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -19,6 +20,7 @@
     --done: #32d74b;
     --asking: #ff9f0a;
     --asking-bg: rgba(255, 159, 10, 0.2);
+    --violet: #da8fff;
   }
 }
 
@@ -47,6 +49,9 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .check { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .waiting { color: var(--done); }
+/* Turn done, waiting on its subagents: a hollow ring, same violet as the card in the list. */
+.background { color: var(--violet); }
+.ring { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--violet); animation: pulse 1.4s ease-in-out infinite; }
 .asking { color: var(--asking); }
 .badge {
   width: 15px; height: 15px; border-radius: 50%;
@@ -59,4 +64,5 @@ html, body { width: 100%; height: 100%; background: transparent; overflow: hidde
 .pill.idle .waiting { color: var(--muted); }
 .pill.no-waiting .waiting { display: none; }
 .pill.no-asking .asking { display: none; }
+.pill.no-background .background { display: none; }
 @keyframes pulse { 50% { opacity: 0.25; } }

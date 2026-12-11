@@ -26,16 +26,27 @@ let latest = [];
 let panelHiddenAt = 0;
 
 function summary(sessions) {
-  // "Turn done, background running" counts as work: nothing is ready for you yet.
-  const working = sessions.filter((s) => s.status === 'working' || s.status === 'background').length;
-  const asking = sessions.filter((s) => s.status === 'asking').length;
-  return { working, asking, waiting: sessions.length - working - asking };
+  const count = (status) => sessions.filter((s) => s.status === status).length;
+  const working = count('working');
+  const background = count('background'); // turn done, waiting on its subagents
+  const asking = count('asking');
+  return { working, background, asking, waiting: sessions.length - working - background - asking };
 }
 
 function trayTitle(sessions) {
-  const { working, asking, waiting } = summary(sessions);
+  const { working, background, asking, waiting } = summary(sessions);
   if (!sessions.length) return ' ◦';
-  return ' ' + [asking && `? ${asking}`, working && `● ${working}`, waiting && `✓ ${waiting}`].filter(Boolean).join('  ');
+  return ' ' + [asking && `? ${asking}`, working && `● ${working}`, background && `◌ ${background}`, waiting && `✓ ${waiting}`]
+    .filter(Boolean).join('  ');
+}
+
+// The pill shows only the counters that aren't zero ("working" always); four don't fit in 120 px.
+function fitPill(sum) {
+  const parts = 1 + [sum.asking, sum.background, sum.waiting].filter(Boolean).length;
+  const width = parts > 3 ? 152 : PILL.width;
+  if (pill.getSize()[0] === width) return;
+  pill.setSize(width, PILL.height, false);
+  log('pill width', { width, got: pill.getSize()[0] });
 }
 
 // --- pill position is remembered between launches ---
@@ -377,7 +388,9 @@ function pollOnce() {
     now,
   });
   tray.setTitle(trayTitle(latest));
-  pill.webContents.send('summary', summary(latest));
+  const sum = summary(latest);
+  pill.webContents.send('summary', sum);
+  fitPill(sum);
   if (panel.isVisible()) panel.webContents.send('sessions', latest);
   // settings.json edited by hand or the macOS language changed: the list switches without a restart.
   const lang = langOf(current);

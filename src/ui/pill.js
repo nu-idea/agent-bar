@@ -4,14 +4,17 @@ const pillEl = document.getElementById('pill');
 const workingEl = document.getElementById('working');
 const waitingEl = document.getElementById('waiting');
 const askingEl = document.getElementById('asking');
+const backgroundEl = document.getElementById('background');
 
-function render({ working, waiting, asking = 0 }) {
+function render({ working, waiting, asking = 0, background = 0 }) {
   workingEl.textContent = working;
+  backgroundEl.textContent = background;
+  pillEl.classList.toggle('no-background', background === 0);
   waitingEl.textContent = waiting;
   askingEl.textContent = asking;
   pillEl.classList.toggle('no-asking', asking === 0);
   pillEl.classList.toggle('busy', working > 0);
-  pillEl.classList.toggle('idle', working === 0 && waiting === 0 && asking === 0);
+  pillEl.classList.toggle('idle', working === 0 && waiting === 0 && asking === 0 && background === 0);
   pillEl.classList.toggle('no-waiting', waiting === 0);
 }
 
