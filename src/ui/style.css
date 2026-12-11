@@ -28,6 +28,10 @@
   --menu-shadow: 0 10px 28px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
 
   --blue: #007aff;
+  --violet: #9b45d6;
+  --violet-tint: rgba(175, 82, 222, 0.1);
+  --violet-tint-hover: rgba(175, 82, 222, 0.17);
+  --violet-line: rgba(175, 82, 222, 0.38);
   --green: #28a745;
   --green-tint: rgba(52, 199, 89, 0.12);
   --green-tint-hover: rgba(52, 199, 89, 0.2);
@@ -71,6 +75,10 @@
     --menu-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.13);
 
     --blue: #0a84ff;
+    --violet: #da8fff;
+    --violet-tint: rgba(191, 90, 242, 0.14);
+    --violet-tint-hover: rgba(191, 90, 242, 0.21);
+    --violet-line: rgba(191, 90, 242, 0.42);
     --green: #32d74b;
     --green-tint: rgba(50, 215, 75, 0.12);
     --green-tint-hover: rgba(50, 215, 75, 0.19);
@@ -144,9 +152,12 @@ main::-webkit-scrollbar { width: 0; }
 .card.clickable:hover { background: var(--card-hover); box-shadow: var(--card-hover-shadow); }
 .card.waiting { background: var(--green-tint); box-shadow: inset 0 0 0 1px var(--green-line); }
 .card.asking { background: var(--orange-tint); box-shadow: inset 0 0 0 1px var(--orange-line); }
+.card.background { background: var(--violet-tint); box-shadow: inset 0 0 0 1px var(--violet-line); }
 /* Hover keeps the card's color, just a step stronger. */
 .card.waiting.clickable:hover { background: var(--green-tint-hover); box-shadow: inset 0 0 0 1px var(--green-line); }
 .card.asking.clickable:hover { background: var(--orange-tint-hover); box-shadow: inset 0 0 0 1px var(--orange-line); }
+.card.background.clickable:hover { background: var(--violet-tint-hover); box-shadow: inset 0 0 0 1px var(--violet-line); }
+.card.background .child .dot { background: var(--violet); }
 
 .head { display: flex; align-items: center; gap: 8px; height: 18px; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -155,6 +166,9 @@ main::-webkit-scrollbar { width: 0; }
 .status.working .dot { background: var(--blue); animation: pulse 1.4s ease-in-out infinite; }
 .status.waiting { color: var(--green); }
 .status.waiting .dot { background: var(--green); }
+/* Turn done, subagents still running: the agent's own dot is hollow, the work goes on. */
+.status.background { color: var(--violet); font-weight: 500; }
+.status.background .dot { box-shadow: inset 0 0 0 1.5px var(--violet); animation: pulse 1.4s ease-in-out infinite; }
 .status.asking { color: var(--orange); }
 .status.asking .dot { background: var(--orange); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }

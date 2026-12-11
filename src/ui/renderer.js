@@ -73,6 +73,12 @@ function folder(cwd) {
   return cwd.split('/').filter(Boolean).pop() || '';
 }
 
+// Turn done, the agent waits on its own background work: say on what.
+function waitingOnText({ subagents, commands }) {
+  if (subagents && commands) return t('waitBackground', subagents + commands);
+  return commands ? t('waitCommands', commands) : t('waitSubagents', subagents);
+}
+
 // Top line: status first, then how long (waiting/asking) or what runs in the background.
 // Working: no timer — it would tick on every tool call. Only when it's been silent a long time:
 // a long command is fine, anything else may be stuck (e.g. hung after Ctrl+C) — worth a look.
@@ -80,14 +86,16 @@ const SILENT_MS = 5 * 60 * 1000;
 function headNode(s) {
   const head = el('div', 'head');
   const status = el('span', `status ${s.status}`);
-  const label = isPermission(s) ? t('status.permission') : t(`status.${s.status}`);
+  const label = isPermission(s) ? t('status.permission')
+    : s.status === 'background' ? waitingOnText(s.waitingOn || { subagents: 0, commands: 0 })
+    : t(`status.${s.status}`);
   status.append(el('span', 'dot'), el('span', '', label));
+  if (s.status === 'background') status.title = t('backgroundTitle');
   if (s.status === 'asking' && ASKING.has(s.asking)) status.title = t('askingTitle', t(`asking.${s.asking}`));
   head.append(status);
-  const inBackground = (s.background || []).length + (s.status === 'waiting' ? (s.children || []).length : 0);
   let when = '';
   if (s.status === 'asking') when = ago(s.lastActivity);
-  if (s.status === 'waiting') when = inBackground ? t('inBackground', inBackground) : ago(s.lastActivity);
+  if (s.status === 'waiting') when = ago(s.lastActivity);
   if (s.status === 'working') {
     // Subagents write their own files: the session is silent only if they are too.
     const last = Math.max(s.lastActivity, ...(s.children || []).map((c) => c.lastActivity || 0));
@@ -238,7 +246,7 @@ function startRename(s, nameNode) {
 function render(sessions) {
   lastSessions = sessions;
   if (editing) return;
-  const working = sessions.filter((s) => s.status === 'working').length;
+  const working = sessions.filter((s) => s.status === 'working' || s.status === 'background').length;
   const asking = sessions.filter((s) => s.status === 'asking').length;
   const permits = sessions.filter(isPermission).length;
   const questions = asking - permits;

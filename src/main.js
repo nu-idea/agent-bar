@@ -26,7 +26,8 @@ let latest = [];
 let panelHiddenAt = 0;
 
 function summary(sessions) {
-  const working = sessions.filter((s) => s.status === 'working').length;
+  // "Turn done, background running" counts as work: nothing is ready for you yet.
+  const working = sessions.filter((s) => s.status === 'working' || s.status === 'background').length;
   const asking = sessions.filter((s) => s.status === 'asking').length;
   return { working, asking, waiting: sessions.length - working - asking };
 }

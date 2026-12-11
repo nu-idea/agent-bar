@@ -320,7 +320,7 @@ function scanBackground(acc, entries) {
         const m = STARTED[tool.name] && STARTED[tool.name].exec(text);
         if (m) {
           const summary = /Summary: (.*?)(?: Transcript dir:|$)/.exec(text.replace(/\s+/g, ' '));
-          acc.started.set(m[1], { title: (summary && summary[1]) || tool.description || null, at: Date.parse(e.timestamp) || 0 });
+          acc.started.set(m[1], { kind: tool.name, title: (summary && summary[1]) || tool.description || null, at: Date.parse(e.timestamp) || 0 });
         }
         const stopped = tool.name === 'TaskStop' && /Successfully stopped task: ([\w-]+)/.exec(text);
         if (stopped) acc.finished.add(stopped[1]);
@@ -335,7 +335,7 @@ function scanBackground(acc, entries) {
 function pending(acc, processStart) {
   return [...acc.started]
     .filter(([id, t]) => !acc.finished.has(id) && !(processStart && t.at < processStart))
-    .map(([id, t]) => ({ id, title: shorten(t.title, 70) }));
+    .map(([id, t]) => ({ id, kind: t.kind, title: shorten(t.title, 70) }));
 }
 
 function backgroundTasks(entries, processStart = 0) {
@@ -491,7 +491,10 @@ function readClaude({ now = Date.now(), windowMs = 30 * 60 * 1000 } = {}) {
         const children = alive === false ? [] : readSubagents(path.join(projDir, sessionId), now, windowMs);
         // Something keeps running in the background. Mid-turn: the agent works alongside it.
         // Turn over: you can write, and the agent will also come back on its own when it finishes.
-        const background = backgroundOf(file, processStart);
+        // A subagent started in the background is both a launch here and a transcript of its own:
+        // keep it once, as a subagent.
+        const childIds = new Set(children.map((c) => c.id.replace(/^agent-/, '').replace(/\.jsonl$/, '')));
+        const background = backgroundOf(file, processStart).filter((b) => !childIds.has(b.id));
 
         const entrypoint = lastField(entries, 'entrypoint');
         // One-shot runs from scripts (claude -p, SDK) never wait for you; once done, they're just done.
@@ -503,7 +506,15 @@ function readClaude({ now = Date.now(), windowMs = 30 * 60 * 1000 } = {}) {
         // Mid-turn and the registry says it waits for you: a question, a dialog. Only mid-turn —
         // a dialog you opened yourself in a finished session is not the agent asking.
         const asking = state.status === 'working' && reg && reg.asking ? reg.asking : null;
-        const status = asking ? 'asking' : state.status;
+        const question = state.status === 'waiting' ? shorten(lastTurnQuestion(entries) || '', 120) || null : null;
+        // Seen 11.12: an orchestrator hands pieces to subagents and ends its turn — "ждёт тебя"
+        // then, though nothing is ready. Turn over with subagents or background tasks still
+        // running: the agent is done for now and comes back on its own when they finish. Unless
+        // it ended the turn with a question for you (the Claude app's next-step box).
+        const commands = background.filter((b) => b.kind === 'Bash').length;
+        const subagents = children.length + background.length - commands;
+        const status = asking ? 'asking'
+          : state.status === 'waiting' && subagents + commands > 0 && !question ? 'background' : state.status;
 
         const { used, model: usageModel, compactedFrom } = lastUsage(entries);
         const model = usageModel || lastModel(entries);
@@ -519,7 +530,8 @@ function readClaude({ now = Date.now(), windowMs = 30 * 60 * 1000 } = {}) {
           model,
           status,
           asking: asking ? asking.reason : null,
-          question: state.status === 'waiting' ? shorten(lastTurnQuestion(entries) || '', 120) || null : null,
+          question,
+          waitingOn: status === 'background' ? { subagents, commands } : null,
           system,
           open: system ? null : openTarget(entrypoint, sessionId, reg, cwd),
           alive: system ? null : alive,

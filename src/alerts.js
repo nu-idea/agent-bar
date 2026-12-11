@@ -14,7 +14,7 @@ let previous = null; // id -> { status, lastActivity } from the last poll; null 
 function justFinished(s, before, now) {
   if (s.status === 'asking') return before ? before.status !== 'asking' : now - s.lastActivity < FRESH_MS;
   if (s.status !== 'waiting') return false;
-  if (before && before.status === 'working') return true;
+  if (before && (before.status === 'working' || before.status === 'background')) return true;
   const fresh = now - s.lastActivity < FRESH_MS;
   if (!before) return fresh;
   return fresh && before.lastActivity !== s.lastActivity;
